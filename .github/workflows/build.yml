@@ -36,7 +36,7 @@ jobs:
           PREFIX: ${{ github.workspace }}/toolchain
           WORK: ${{ runner.temp }}/xsdk-toolchain-work
           JOBS: 4
-        run: tools/toolchain/build.sh
+        run: bash tools/toolchain/build.sh
 
       - name: Build xsdk runtime library
         working-directory: third_party/xsdk
@@ -46,8 +46,6 @@ jobs:
           make -j4 TOOLCHAIN="$PREFIX/bin/powerpc-xsdk-elf-" build/libxsdk.a
 
       - name: Configure and compile XEX
-        env:
-          PATH: ${{ github.workspace }}/toolchain/bin:${{ env.PATH }}
         run: |
           export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
           cmake -S . -B build -G Ninja \
@@ -63,7 +61,7 @@ jobs:
           mkdir -p dist/GTA6-XBOX360
           cp build/GTA6_RESEARCH.xex dist/GTA6-XBOX360/
           cp README.md dist/GTA6-XBOX360/
-          printf '%s\n' "Place GTA6_RESEARCH.xex and GTA6_RESEARCH.log together on RGH/JTAG storage." > dist/GTA6-XBOX360/INSTALL.txt
+          printf '%s\\n' "Place GTA6_RESEARCH.xex and GTA6_RESEARCH.log together on RGH/JTAG storage." > dist/GTA6-XBOX360/INSTALL.txt
           (cd dist && zip -r GTA6-XBOX360-first-build.zip GTA6-XBOX360)
 
       - name: Upload XEX artifact
