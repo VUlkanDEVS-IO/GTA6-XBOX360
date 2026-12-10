@@ -1,0 +1,76 @@
+name: Build Xbox 360 XEX
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-xex:
+    name: Build GTA6_RESEARCH.xex (experimental)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl xz-utils patch python3 cmake ninja-build git zip
+
+      - name: Checkout public Xbox 360 homebrew SDK
+        uses: actions/checkout@v4
+        with:
+          repository: xenosworks/xsdk
+          ref: main
+          path: third_party/xsdk
+
+      - name: Build PowerPC Xenon toolchain
+        working-directory: third_party/xsdk
+        env:
+          PREFIX: ${{ github.workspace }}/toolchain
+          WORK: ${{ runner.temp }}/xsdk-toolchain-work
+          JOBS: 4
+        run: tools/toolchain/build.sh
+
+      - name: Build xsdk runtime library
+        working-directory: third_party/xsdk
+        env:
+          PATH: ${{ github.workspace }}/toolchain/bin:${{ env.PATH }}
+        run: |
+          make -j4 TOOLCHAIN="$PREFIX/bin/powerpc-xsdk-elf-" build/libxsdk.a
+        env:
+          PREFIX: ${{ github.workspace }}/toolchain
+
+      - name: Configure and compile XEX
+        env:
+          PATH: ${{ github.workspace }}/toolchain/bin:${{ env.PATH }}
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/third_party/xsdk/cmake/xsdk.cmake" \
+            -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/toolchain" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --verbose
+          test -s build/GTA6_RESEARCH.xex
+          file build/GTA6_RESEARCH.xex
+
+      - name: Package first build
+        run: |
+          mkdir -p dist/GTA6-XBOX360
+          cp build/GTA6_RESEARCH.xex dist/GTA6-XBOX360/
+          cp README.md dist/GTA6-XBOX360/
+          printf '%s\n' "Place GTA6_RESEARCH.xex and GTA6_RESEARCH.log together on RGH/JTAG storage." > dist/GTA6-XBOX360/INSTALL.txt
+          (cd dist && zip -r GTA6-XBOX360-first-build.zip GTA6-XBOX360)
+
+      - name: Upload XEX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTA6-XBOX360-first-build
+          path: dist/GTA6-XBOX360-first-build.zip
+          if-no-files-found: error
+          retention-days: 30
