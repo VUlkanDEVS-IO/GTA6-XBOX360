@@ -41,16 +41,15 @@ jobs:
       - name: Build xsdk runtime library
         working-directory: third_party/xsdk
         env:
-          PATH: ${{ github.workspace }}/toolchain/bin:${{ env.PATH }}
+          PREFIX: ${{ github.workspace }}/toolchain
         run: |
           make -j4 TOOLCHAIN="$PREFIX/bin/powerpc-xsdk-elf-" build/libxsdk.a
-        env:
-          PREFIX: ${{ github.workspace }}/toolchain
 
       - name: Configure and compile XEX
         env:
           PATH: ${{ github.workspace }}/toolchain/bin:${{ env.PATH }}
         run: |
+          export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
           cmake -S . -B build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/third_party/xsdk/cmake/xsdk.cmake" \
             -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/toolchain" \
